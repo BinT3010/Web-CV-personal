@@ -92,3 +92,39 @@ const sectionObserver = new IntersectionObserver(
 );
 
 sections.forEach((s) => sectionObserver.observe(s));
+
+// ===== Phát nhạc ở mục Sở thích (bấm để phát / bấm lại để dừng) =====
+const audio = new Audio();
+let currentSong = null;
+
+function stopSong() {
+    audio.pause();
+    if (currentSong) currentSong.classList.remove("playing");
+    currentSong = null;
+}
+
+document.querySelectorAll(".song").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        if (btn.classList.contains("error")) return;
+
+        if (currentSong === btn) {
+            stopSong();
+            return;
+        }
+
+        stopSong();
+        audio.src = btn.dataset.src;
+        currentSong = btn;
+        btn.classList.add("playing");
+        audio.play().catch((err) => {
+            // Bấm sang bài khác quá nhanh -> bỏ qua, không phải lỗi
+            if (err.name === "AbortError") return;
+            btn.classList.remove("playing");
+            btn.classList.add("error");
+            btn.title = "Chưa có file nhạc";
+            currentSong = null;
+        });
+    });
+});
+
+audio.addEventListener("ended", stopSong);
