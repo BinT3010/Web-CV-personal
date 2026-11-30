@@ -129,45 +129,39 @@ document.querySelectorAll(".song").forEach((btn) => {
 
 audio.addEventListener("ended", stopSong);
 
-// ===== Avatar xoay vòng =====
-// Các ảnh phụ xếp đều trên một vòng tròn quanh ảnh chính.
-// Cứ 5 giây cả vòng quay ngược chiều kim đồng hồ một nấc (phía trên chạy từ phải sang trái):
-// ảnh ở vị trí bên phải bay sang trái vào làm ảnh chính, ảnh chính cũ ra nằm lại trên vòng.
+// ===== Avatar xoay vòng 3D =====
+// Các ảnh dựng đứng, xếp đều trên một vòng tròn nằm ngang (mặt phẳng Oxz) và quay quanh trục Oy.
+// Cứ 5 giây vòng quay một nấc: ảnh phía trước trôi sang trái, ảnh bên phải tiến ra trước làm avatar chính.
 const avatars = [...document.querySelectorAll(".avatar-stage .avatar")];
 
 if (avatars.length > 1) {
-    const RADIUS = 72;  // khoảng cách tới tâm, % kích thước ảnh
-    const SCALE = 0.27; // kích thước ảnh phụ so với ảnh chính
-    const step = 360 / (avatars.length - 1);
+    const stage = avatars[0].parentElement;
+    const step = 360 / avatars.length;
     const mainAlt = avatars[0].alt;
 
-    // Thứ tự: ảnh 1 ở giữa, ảnh 2 ở bên phải (vào giữa kế tiếp), ảnh 3, 4... theo chiều kim đồng hồ
-    const state = avatars.map((img, i) => ({ img, angle: i === 0 ? 0 : (i - 1) * step }));
-    let main = state[0];
+    // Ảnh 1 ở phía trước (0°), ảnh 2 ở bên phải (+step), ảnh 3, 4... tiếp tục vòng ra phía sau
+    const items = avatars.map((img, i) => ({ img, angle: i * step }));
 
     function render() {
-        state.forEach((it) => {
-            const isMain = it === main;
+        items.forEach((it) => {
+            const rad = (it.angle * Math.PI) / 180;
+            const depth = (1 - Math.cos(rad)) / 2; // 0 = phía trước, 1 = phía sau cùng
+            const isMain = Math.abs(Math.cos(rad) - 1) < 1e-6;
             it.img.classList.toggle("is-main", isMain);
             it.img.alt = isMain ? mainAlt : "";
             it.img.style.setProperty("--a", `${it.angle}deg`);
-            it.img.style.setProperty("--r", isMain ? "0%" : `${RADIUS}%`);
-            it.img.style.setProperty("--s", isMain ? 1 : SCALE);
+            it.img.style.zIndex = Math.round(100 * Math.cos(rad)) + 100;
+            it.img.style.opacity = isMain ? 1 : (0.75 - 0.4 * depth).toFixed(2);
+            it.img.style.filter = isMain ? "none" : `blur(${(1.5 + 3 * depth).toFixed(1)}px) grayscale(0.3)`;
         });
     }
 
     function rotate() {
-        // Ảnh đang ở bên phải (góc 0°) sẽ vào giữa
-        const incoming = state.find((it) => it !== main && Math.round(it.angle / step) * step % 360 === 0);
-        state.forEach((it) => {
-            if (it !== incoming) it.angle -= step;
-        });
-        main = incoming;
+        items.forEach((it) => (it.angle -= step));
         render();
     }
 
-    // Lần đầu đặt vị trí ngay, không chạy hiệu ứng bay
-    const stage = avatars[0].parentElement;
+    // Lần đầu đặt vị trí ngay, không chạy hiệu ứng
     stage.classList.add("no-anim");
     render();
     stage.offsetWidth; // ép trình duyệt áp vị trí trước khi bật lại transition
