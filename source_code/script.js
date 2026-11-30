@@ -130,46 +130,39 @@ document.querySelectorAll(".song").forEach((btn) => {
 audio.addEventListener("ended", stopSong);
 
 // ===== Avatar xoay vòng =====
-// slots[0] là ảnh chính ở giữa; slots[1..] là các ảnh mờ xếp quanh phía sau.
-// Cứ 5 giây, ảnh kế tiếp vào giữa và ảnh chính cũ bay ra chỗ trống mà ảnh mới vừa rời đi.
+// Các ảnh phụ xếp đều trên một vòng tròn quanh ảnh chính.
+// Cứ 5 giây cả vòng quay ngược chiều kim đồng hồ một nấc (phía trên chạy từ phải sang trái):
+// ảnh ở vị trí bên phải bay sang trái vào làm ảnh chính, ảnh chính cũ ra nằm lại trên vòng.
 const avatars = [...document.querySelectorAll(".avatar-stage .avatar")];
 
 if (avatars.length > 1) {
-    const backCount = avatars.length - 1;
+    const RADIUS = 72;  // khoảng cách tới tâm, % kích thước ảnh
+    const SCALE = 0.27; // kích thước ảnh phụ so với ảnh chính
+    const step = 360 / (avatars.length - 1);
     const mainAlt = avatars[0].alt;
 
-    // Vị trí của mỗi ô phía sau (tính theo % kích thước ảnh), xen kẽ xa/gần và to/nhỏ cho có chiều sâu
-    const positions = Array.from({ length: backCount }, (_, i) => {
-        const angle = (i / backCount) * Math.PI * 2 - Math.PI / 2;
-        const dist = i % 2 ? 62 : 74;
-        return {
-            x: Math.cos(angle) * dist,
-            y: Math.sin(angle) * dist,
-            scale: i % 2 ? 0.24 : 0.3,
-        };
-    });
-
-    // slots[k] = ảnh đang nằm ở ô k
-    const slots = [...avatars];
+    // Thứ tự: ảnh 1 ở giữa, ảnh 2 ở bên phải (vào giữa kế tiếp), ảnh 3, 4... theo chiều kim đồng hồ
+    const state = avatars.map((img, i) => ({ img, angle: i === 0 ? 0 : (i - 1) * step }));
+    let main = state[0];
 
     function render() {
-        slots.forEach((img, k) => {
-            const isMain = k === 0;
-            img.classList.toggle("is-main", isMain);
-            img.alt = isMain ? mainAlt : "";
-            if (isMain) {
-                img.style.transform = "none";
-            } else {
-                const p = positions[k - 1];
-                img.style.transform = `translate(${p.x}%, ${p.y}%) scale(${p.scale})`;
-            }
+        state.forEach((it) => {
+            const isMain = it === main;
+            it.img.classList.toggle("is-main", isMain);
+            it.img.alt = isMain ? mainAlt : "";
+            it.img.style.setProperty("--a", `${it.angle}deg`);
+            it.img.style.setProperty("--r", isMain ? "0%" : `${RADIUS}%`);
+            it.img.style.setProperty("--s", isMain ? 1 : SCALE);
         });
     }
 
-    let nextSlot = 1;
     function rotate() {
-        [slots[0], slots[nextSlot]] = [slots[nextSlot], slots[0]];
-        nextSlot = (nextSlot % backCount) + 1;
+        // Ảnh đang ở bên phải (góc 0°) sẽ vào giữa
+        const incoming = state.find((it) => it !== main && Math.round(it.angle / step) * step % 360 === 0);
+        state.forEach((it) => {
+            if (it !== incoming) it.angle -= step;
+        });
+        main = incoming;
         render();
     }
 
