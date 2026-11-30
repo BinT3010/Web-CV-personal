@@ -132,41 +132,97 @@ audio.addEventListener("ended", stopSong);
 // ===== Avatar xoay vòng 3D =====
 // Các ảnh dựng đứng, xếp đều trên một vòng tròn nằm ngang (mặt phẳng Oxz) và quay quanh trục Oy.
 // Cứ 5 giây vòng quay một nấc: ảnh phía trước trôi sang trái, ảnh bên phải tiến ra trước làm avatar chính.
+// Có thể cầm chuột (hoặc vuốt) kéo sang trái/phải để quay vòng theo tay.
 const avatars = [...document.querySelectorAll(".avatar-stage .avatar")];
 
 if (avatars.length > 1) {
     const stage = avatars[0].parentElement;
     const step = 360 / avatars.length;
     const mainAlt = avatars[0].alt;
+    const AUTO_DELAY = 5000;
 
     // Ảnh 1 ở phía trước (0°), ảnh 2 ở bên phải (+step), ảnh 3, 4... tiếp tục vòng ra phía sau
     const items = avatars.map((img, i) => ({ img, angle: i * step }));
+    let dragOffset = 0; // góc lệch thêm trong lúc đang kéo
 
     function render() {
+        // Ảnh gần phía trước nhất (cos lớn nhất) là avatar chính
+        let main = null;
+        let best = -2;
         items.forEach((it) => {
-            const rad = (it.angle * Math.PI) / 180;
-            const depth = (1 - Math.cos(rad)) / 2; // 0 = phía trước, 1 = phía sau cùng
-            const isMain = Math.abs(Math.cos(rad) - 1) < 1e-6;
+            const c = Math.cos(((it.angle + dragOffset) * Math.PI) / 180);
+            it.cos = c;
+            if (c > best) { best = c; main = it; }
+        });
+        items.forEach((it) => {
+            const isMain = it === main;
+            const front = ((1 + it.cos) / 2) ** 6; // 1 ở phía trước, giảm nhanh khi lệch ra
+            const depth = (1 - it.cos) / 2;        // 0 ở phía trước, 1 ở sau cùng
             it.img.classList.toggle("is-main", isMain);
             it.img.alt = isMain ? mainAlt : "";
-            it.img.style.setProperty("--a", `${it.angle}deg`);
-            it.img.style.zIndex = Math.round(100 * Math.cos(rad)) + 100;
-            it.img.style.opacity = isMain ? 1 : (0.75 - 0.4 * depth).toFixed(2);
-            it.img.style.filter = isMain ? "none" : `blur(${(1.5 + 3 * depth).toFixed(1)}px) grayscale(0.3)`;
+            it.img.style.setProperty("--a", `${it.angle + dragOffset}deg`);
+            it.img.style.zIndex = Math.round(100 * it.cos) + 100;
+            it.img.style.opacity = (0.3 + 0.7 * front - 0.1 * depth).toFixed(3);
+            const blur = (1 - front) * 3 + depth * 1.5;
+            it.img.style.filter = blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px) grayscale(${(0.3 * (1 - front)).toFixed(2)})`;
         });
     }
 
-    function rotate() {
-        items.forEach((it) => (it.angle -= step));
+    function rotate(steps) {
+        items.forEach((it) => (it.angle -= steps * step));
         render();
     }
+
+    // Tự động quay; đếm lại từ đầu sau mỗi lần người dùng kéo
+    let timer;
+    function restartAuto() {
+        clearInterval(timer);
+        timer = setInterval(() => {
+            if (!document.hidden && !dragging) rotate(1);
+        }, AUTO_DELAY);
+    }
+
+    // ----- Kéo bằng chuột / vuốt -----
+    let dragging = false;
+    let startX = 0;
+    let pointerId = null;
+    // Kéo được nửa bề rộng ảnh thì quay một nấc
+    const degPerPx = () => step / (stage.clientWidth * 0.5);
+
+    stage.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        dragging = true;
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        try { stage.setPointerCapture(pointerId); } catch {}
+        stage.classList.add("dragging", "no-anim");
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        dragOffset = (e.clientX - startX) * degPerPx();
+        render();
+    });
+
+    function endDrag(e) {
+        if (!dragging || e.pointerId !== pointerId) return;
+        dragging = false;
+        stage.classList.remove("dragging", "no-anim");
+        // Trượt vào ảnh gần phía trước nhất
+        items.forEach((it) => (it.angle += dragOffset));
+        dragOffset = 0;
+        items.forEach((it) => (it.angle = Math.round(it.angle / step) * step));
+        render();
+        restartAuto();
+    }
+    stage.addEventListener("dragstart", (e) => e.preventDefault());
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
 
     // Lần đầu đặt vị trí ngay, không chạy hiệu ứng
     stage.classList.add("no-anim");
     render();
     stage.offsetWidth; // ép trình duyệt áp vị trí trước khi bật lại transition
     stage.classList.remove("no-anim");
-    setInterval(() => {
-        if (!document.hidden) rotate();
-    }, 5000);
+    restartAuto();
 }
