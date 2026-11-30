@@ -292,22 +292,55 @@ img {
     justify-self: center;
 }
 
-.photo-ring {
+/* Khung chứa avatar chính + các ảnh mờ phía sau */
+.avatar-stage {
+    position: relative;
     width: min(340px, 70vw);
     aspect-ratio: 1;
-    padding: 6px;
-    border-radius: 50%;
-    background: var(--gradient);
     animation: float 6s ease-in-out infinite;
 }
 
-.photo-ring img {
-    width: 100%;
-    height: 100%;
+.photo-ring {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 50%;
+    background: var(--gradient);
+}
+
+.avatar {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
     object-fit: cover;
     object-position: 50% 25%;
     border-radius: 50%;
     border: 6px solid var(--bg);
+    z-index: 0;
+    opacity: 0.4;
+    /* blur bị thu nhỏ theo scale nên đặt lớn hơn mức muốn thấy */
+    filter: blur(8px) grayscale(0.3);
+    /* JS gán vị trí từng ảnh qua transform */
+    transition:
+        transform 1.2s cubic-bezier(0.65, 0, 0.35, 1),
+        opacity 1.2s ease,
+        filter 1.2s ease;
+}
+
+.avatar.is-main {
+    z-index: 2;
+    opacity: 1;
+    filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .avatar { transition: none; }
+}
+
+.avatar-stage.no-anim .avatar {
+    transition: none;
 }
 
 @keyframes float {
@@ -717,7 +750,7 @@ mark {
         justify-content: center;
     }
 
-    .photo-ring {
+    .avatar-stage {
         width: min(240px, 60vw);
     }
 

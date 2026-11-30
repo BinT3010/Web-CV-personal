@@ -128,3 +128,58 @@ document.querySelectorAll(".song").forEach((btn) => {
 });
 
 audio.addEventListener("ended", stopSong);
+
+// ===== Avatar xoay vòng =====
+// slots[0] là ảnh chính ở giữa; slots[1..] là các ảnh mờ xếp quanh phía sau.
+// Cứ 5 giây, ảnh kế tiếp vào giữa và ảnh chính cũ bay ra chỗ trống mà ảnh mới vừa rời đi.
+const avatars = [...document.querySelectorAll(".avatar-stage .avatar")];
+
+if (avatars.length > 1) {
+    const backCount = avatars.length - 1;
+    const mainAlt = avatars[0].alt;
+
+    // Vị trí của mỗi ô phía sau (tính theo % kích thước ảnh), xen kẽ xa/gần và to/nhỏ cho có chiều sâu
+    const positions = Array.from({ length: backCount }, (_, i) => {
+        const angle = (i / backCount) * Math.PI * 2 - Math.PI / 2;
+        const dist = i % 2 ? 62 : 74;
+        return {
+            x: Math.cos(angle) * dist,
+            y: Math.sin(angle) * dist,
+            scale: i % 2 ? 0.24 : 0.3,
+        };
+    });
+
+    // slots[k] = ảnh đang nằm ở ô k
+    const slots = [...avatars];
+
+    function render() {
+        slots.forEach((img, k) => {
+            const isMain = k === 0;
+            img.classList.toggle("is-main", isMain);
+            img.alt = isMain ? mainAlt : "";
+            if (isMain) {
+                img.style.transform = "none";
+            } else {
+                const p = positions[k - 1];
+                img.style.transform = `translate(${p.x}%, ${p.y}%) scale(${p.scale})`;
+            }
+        });
+    }
+
+    let nextSlot = 1;
+    function rotate() {
+        [slots[0], slots[nextSlot]] = [slots[nextSlot], slots[0]];
+        nextSlot = (nextSlot % backCount) + 1;
+        render();
+    }
+
+    // Lần đầu đặt vị trí ngay, không chạy hiệu ứng bay
+    const stage = avatars[0].parentElement;
+    stage.classList.add("no-anim");
+    render();
+    stage.offsetWidth; // ép trình duyệt áp vị trí trước khi bật lại transition
+    stage.classList.remove("no-anim");
+    setInterval(() => {
+        if (!document.hidden) rotate();
+    }, 5000);
+}
